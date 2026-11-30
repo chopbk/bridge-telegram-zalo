@@ -10,6 +10,7 @@ import { upsertMessageLink } from '../db/message-links.js';
 import { claimProcessedMessage } from '../db/processed.js';
 import type { NormalizedInbound, ZaloAdapter } from '../zalo/types.js';
 import { zaloStylesToTelegramHtml } from './format.js';
+import { forwardUnknownToInbox } from './inbox.js';
 import { getOrCreateTopic, markTopicMissing } from './mapper.js';
 import { downloadZaloMedia } from './media.js';
 import { isRegisterIntent, isUnsubscribeIntent } from './registration.js';
@@ -159,18 +160,28 @@ async function handleInbound(
     return;
   }
 
-  // --- Chưa có trong DB: bỏ qua, không auto-reply ---
+  // --- Chưa map topic: chuyển vào inbox chung (nếu /inbox on) ---
   if (!existing) {
-    logger.info(
-      {
-        zaloUserId: msg.zaloUserId,
-        threadKind: msg.threadKind ?? 'user',
-        unsupportedKind: msg.unsupportedKind,
-      },
-      isGroup
-        ? 'Inbound from unknown Zalo group — skip'
-        : 'Inbound from unknown Zalo user — skip (no auto-reply)',
-    );
+    try {
+      const sent = await forwardUnknownToInbox(api, msg);
+      if (!sent) {
+        logger.info(
+          {
+            zaloUserId: msg.zaloUserId,
+            threadKind: msg.threadKind ?? 'user',
+            unsupportedKind: msg.unsupportedKind,
+          },
+          isGroup
+            ? 'Inbound from unknown Zalo group — skip (inbox off)'
+            : 'Inbound from unknown Zalo user — skip (inbox off)',
+        );
+      }
+    } catch (err) {
+      logger.error(
+        { err, zaloUserId: msg.zaloUserId, threadKind: msg.threadKind },
+        'Inbox forward failed',
+      );
+    }
     return;
   }
 

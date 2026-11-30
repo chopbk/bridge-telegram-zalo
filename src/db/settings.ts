@@ -3,6 +3,8 @@ import { getDb } from './client.js';
 
 const KEY_SIGNATURE_ENABLED = 'forward_signature_enabled';
 const KEY_SIGNATURE_TEXT = 'forward_signature_text';
+const KEY_INBOX_TOPIC_ID = 'zalo_inbox_topic_id';
+const KEY_INBOX_ENABLED = 'zalo_inbox_enabled';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -76,4 +78,32 @@ export function appendSignatureHtml(bodyHtml: string): string {
   const base = bodyHtml.trimEnd();
   if (!base) return `— ${escaped}`;
   return `${base}\n\n— ${escaped}`;
+}
+
+export type InboxConfig = {
+  enabled: boolean;
+  topicId: number | null;
+};
+
+export function getInboxConfig(): InboxConfig {
+  const topicRaw = getSetting(KEY_INBOX_TOPIC_ID);
+  const topicId =
+    topicRaw && Number.isFinite(Number(topicRaw)) ? Number(topicRaw) : null;
+  const enabledRaw = getSetting(KEY_INBOX_ENABLED);
+  // Có topic thì mặc định bật; chưa có topic → tắt đến khi /inbox on
+  const enabled =
+    enabledRaw == null ? topicId != null : enabledRaw === '1' || enabledRaw === 'true';
+  return { enabled, topicId };
+}
+
+export function setInboxTopicId(topicId: number): void {
+  setSetting(KEY_INBOX_TOPIC_ID, String(topicId));
+}
+
+export function setInboxEnabled(enabled: boolean): void {
+  setSetting(KEY_INBOX_ENABLED, enabled ? '1' : '0');
+}
+
+export function clearInboxTopicId(): void {
+  deleteSetting(KEY_INBOX_TOPIC_ID);
 }

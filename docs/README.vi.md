@@ -143,15 +143,15 @@ Khách phải nhắn bot Zalo trước mới nhận được tin. Gửi ảnh mo
 3. Admin `/approve` hoặc `/reject`
 4. Chỉ **approved**, không muted/blocked → nhận broadcast kênh
 5. Hủy: `hủy đăng ký` / `/stop`
-6. Người lạ 1-1: bỏ qua im lặng (không auto-reply, không tạo topic) — trừ khi họ `/register` hoặc admin `/useradd`
+6. Người lạ 1-1: không auto-reply; nếu `/inbox on` → tin vào topic Inbox; `/register` hoặc `/useradd` tạo topic riêng (**readonly** mặc định)
 
 ### Group
 
 - Map theo **id group**
-- Thêm: `/useradd <group_id> group [tên]`
+- Thêm: `/useradd <group_id> group [tên]` (mặc định readonly; `twoway` nếu cần reply)
 - Topic hiển thị: `Tên người gửi: nội dung`
 - **Không** auto-reply đăng ký/hủy trong group
-- Group chưa add → bỏ qua im lặng
+- Group chưa add → Inbox (nếu bật) hoặc bỏ qua
 
 `/mute` chỉ tắt broadcast, khác hủy đăng ký của khách.
 
@@ -179,10 +179,11 @@ Chỉ `TELEGRAM_ADMIN_IDS`, trong **forum** hoặc **chat riêng với bot**. L�
 | `/user` `[zalo_id]` | Chi tiết |
 | `/zalofriends` | Bạn bè nick Zalo (personal) |
 | `/zalochats` `[user\|group]` `[n]` | Chat gần đây **full** (tách tin); `group` probe tin cuối |
-| `/useradd` `<id>` `[group\|user]` `[tên]` | Thêm + tạo topic |
+| `/useradd` `<id>` `[group\|user]` `[twoway]` `[tên]` | Thêm + tạo topic (mặc định readonly) |
 | `/useredit` … | Sửa field |
 | `/userdel` `<id>` | Xoá |
 | `/search` `<query>` | Tìm |
+| `/inbox` `[on\|off\|recreate]` | Topic chung tin Zalo chưa map |
 
 ### Duyệt / chặn
 

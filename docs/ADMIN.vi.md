@@ -32,14 +32,23 @@ Chỉ tài khoản nằm trong `TELEGRAM_ADMIN_IDS` mới dùng được lệnh 
 
 ### 1) Thêm người / group Zalo vào hệ thống
 
+**Cách 0 — Inbox chung (khuyên dùng để phát hiện)**  
+1. `/inbox on` — tạo topic **📥 Zalo Inbox**  
+2. Mọi tin Zalo **chưa gắn topic riêng** hiện ở đó (kèm `id=` và gợi ý `/useradd`)  
+3. Thấy tiềm năng → `/useradd <id>` hoặc `/useradd <id> group`  
+   → tạo topic riêng (**mặc định readonly**: chỉ Zalo→TG)  
+4. Muốn reply ngược từ TG: `/twoway` trong topic hoặc `/useradd <id> twoway`  
+5. Tắt nhận inbox: `/inbox off`
+
 **Cách A — khách tự đăng ký (chỉ chat 1-1)**  
 Khách nhắn Zalo: `đăng ký` hoặc `/register`  
-→ Topic mới hiện `pending`  
+→ Topic mới hiện `pending` (cũng **readonly** mặc định)  
 → Vào topic gõ `/approve` hoặc `/reject`
 
 **Cách B — admin thêm tay (khuyên dùng cho group)**
 
 1. Lấy id:
+   - Topic **Inbox** (sau `/inbox on`)  
    - `/zalochats` — ai vừa chat gần đây  
    - `/zalochats group` — chỉ group  
    - `/zalofriends` — danh sách bạn bè  
@@ -47,8 +56,9 @@ Khách nhắn Zalo: `đăng ký` hoặc `/register`
    ```
    /useradd 123456789
    /useradd 987654321 group
+   /useradd 123456789 twoway
    ```
-   Không cần gõ tên — bot tự lấy từ Zalo nếu được.
+   Không cần gõ tên — bot tự lấy từ Zalo nếu được. Topic mới = **readonly** trừ khi ghi `twoway`.
 
 ### 2) Trả lời khách
 
@@ -102,12 +112,15 @@ Nhiều id cùng lúc: **cách nhau bởi dấu phẩy** `,`.
 
 | Lệnh | Ví dụ |
 |------|--------|
-| `/useradd <id>` | `/useradd 123` |
+| `/inbox on` | Bật topic chung cho tin Zalo chưa map |
+| `/inbox off` | Tắt forward vào inbox |
+| `/inbox recreate` | Tạo lại topic inbox |
+| `/useradd <id>` | `/useradd 123` — topic mới **readonly** |
 | `/useradd <id> group` | `/useradd 456 group` — tạo topic + nạp 50 tin gần nhất |
+| `/useradd <id> twoway` | Bật reply Telegram→Zalo ngay khi thêm |
 | `/history` (trong topic group) | Nạp lại 50 tin gần nhất (Cloud; nếu trống → ảnh/file/link từ Media Store) |
 | `/useradd id1,id2,id3` | `/useradd 111,222,333` |
 | `/useradd id1,id2 group` | Thêm nhiều group |
-| `/useradd id1,id2 readonly` | Chỉ Zalo→Telegram (không reply ngược) |
 | `/useredit <id> name=Tên` | Đổi tên topic/hiển thị |
 | `/useredit id1,id2 inbound_only=1` | Bật chỉ đọc hàng loạt |
 | `/userdel <id>` | Xoá khỏi hệ thống |
@@ -161,9 +174,9 @@ Env mặc định (tuỳ chọn): `FORWARD_SIGNATURE=...` — runtime `/signatur
 ## Lưu ý nhanh
 
 - **Group Zalo** gắn theo **id group**, không theo từng thành viên gửi tin. Topic hiện `Tên người gửi: nội dung`.
-- Người lạ nhắn Zalo mà chưa đăng ký / chưa `/useradd` → bot **không** tự trả lời, **không** tạo topic.
+- Người lạ nhắn Zalo mà chưa đăng ký / chưa `/useradd` → **không** auto-reply Zalo; nếu `/inbox on` thì tin vào topic Inbox (không tạo topic riêng).
+- Topic mới (`/useradd`, đăng ký) mặc định **readonly**. Đổi bằng `/twoway` / `/readonly`.
 - `/mute` ≠ hủy đăng ký của khách.
-- `/readonly` (hoặc `ro` / `1way`): topic chỉ nhận tin Zalo→Telegram; reply trong topic **không** sang Zalo. Bật lại bằng `/twoway`.
 - Ảnh channel/topic đều hỗ trợ; nếu broadcast ảnh lỗi timeout Telegram → kiểm tra mạng rồi `/retrybroadcast`.
 - Forum: bot phải là **admin** (+ Manage Topics). Channel: bot phải là admin. Kiểm bằng `/config`.
 
@@ -174,8 +187,8 @@ Env mặc định (tuỳ chọn): `FORWARD_SIGNATURE=...` — runtime `/signatur
 1. [ ] Bạn nằm trong `TELEGRAM_ADMIN_IDS`
 2. [ ] Bot admin đúng forum (có Topics) và channel
 3. [ ] `/config` không báo đỏ forum/channel
-4. [ ] `/zalochats` xem được id → `/useradd` thử 1 người
-5. [ ] Reply trong topic → Zalo nhận được
+4. [ ] `/inbox on` → tin Zalo chưa map hiện trong Inbox
+5. [ ] `/useradd` thử 1 người → topic **readonly**; `/twoway` rồi reply → Zalo nhận
 6. [ ] Post thử channel → khách approved nhận được
 
 ---

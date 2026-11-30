@@ -53,6 +53,8 @@ async function createTopicAndInsert(
   displayName?: string,
   subscriptionStatus: SubscriptionStatus = 'pending',
   threadKind: 'user' | 'group' = 'user',
+  /** Mặc định readonly: chỉ Zalo→TG; bật 2 chiều bằng /twoway hoặc /useradd … twoway */
+  inboundOnly = true,
 ): Promise<Customer> {
   const env = getEnv();
   const prefix = threadKind === 'group' ? 'G' : 'Zalo';
@@ -67,7 +69,7 @@ async function createTopicAndInsert(
     displayName: displayName ?? null,
     subscriptionStatus,
     threadKind,
-    inboundOnly: false,
+    inboundOnly,
   });
 
   if (!inserted) {
@@ -200,7 +202,7 @@ export function customerByZaloId(
   return findByZaloUserId(zaloUserId, provider);
 }
 
-/** Admin thêm khách vào danh sách cho phép (approved) + tạo topic. */
+/** Admin thêm khách vào danh sách cho phép (approved) + tạo topic (mặc định readonly). */
 export async function addAllowedCustomer(
   api: Api,
   provider: ZaloMode,
@@ -209,17 +211,20 @@ export async function addAllowedCustomer(
   threadKind: 'user' | 'group' = 'user',
   opts?: { inboundOnly?: boolean },
 ): Promise<{ customer: Customer; created: boolean }> {
-  const inboundOnly = opts?.inboundOnly ?? false;
+  const inboundOnly = opts?.inboundOnly ?? true;
   const existing = findByZaloUserId(zaloUserId, provider);
   if (existing) {
-    const updated =
-      updateCustomer(zaloUserId, provider, {
-        subscriptionStatus: 'approved',
-        blocked: false,
-        threadKind,
-        inboundOnly,
-        ...(displayName ? { displayName } : {}),
-      }) ?? existing;
+    // Re-add: không ép readonly nếu caller không truyền inboundOnly
+    const patch: CustomerPatch = {
+      subscriptionStatus: 'approved',
+      blocked: false,
+      threadKind,
+      ...(displayName ? { displayName } : {}),
+    };
+    if (opts?.inboundOnly !== undefined) {
+      patch.inboundOnly = opts.inboundOnly;
+    }
+    const updated = updateCustomer(zaloUserId, provider, patch) ?? existing;
     return { customer: updated, created: false };
   }
 
@@ -230,12 +235,8 @@ export async function addAllowedCustomer(
     displayName,
     'approved',
     threadKind,
+    inboundOnly,
   );
-  if (inboundOnly) {
-    const updated =
-      updateCustomer(zaloUserId, provider, { inboundOnly: true }) ?? customer;
-    return { customer: updated, created: true };
-  }
   return { customer, created: true };
 }
 
