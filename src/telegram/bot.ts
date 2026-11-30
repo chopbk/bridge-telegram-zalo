@@ -39,14 +39,16 @@ import {
 } from '../db/customers.js';
 import type { SubscriptionStatus } from '../db/client.js';
 import {
-  getInboxConfig,
   getSignatureConfig,
   setSignatureEnabled,
   setSignatureText,
+  type InboxChannel,
 } from '../db/settings.js';
 import {
   disableInbox,
+  enableAllInboxes,
   enableInbox,
+  formatInboxStatusLine,
   recreateInboxTopic,
 } from '../bridge/inbox.js';
 import type { ZaloAdapter, ZaloImageAttachment } from '../zalo/types.js';
@@ -262,9 +264,11 @@ export function createTelegramBot(adapter: ZaloAdapter): Bot {
         '/readonly  /twoway     (chỉ Zalo→TG / bật lại 2 chiều)',
         '',
         '▸ Inbox Zalo chưa map + chữ ký / đồng bộ',
-        '/inbox               topic chung tin Zalo chưa gắn',
-        '/inbox on|off        bật/tắt forward vào inbox',
-        '/inbox recreate      tạo lại topic inbox',
+        '/inbox               trạng thái inbox user + group',
+        '/inbox on|off        bật/tắt cả hai inbox',
+        '/inbox group on|off  chỉ inbox group',
+        '/inbox recreate      tạo lại topic inbox user',
+        '/inbox group recreate tạo lại inbox group',
         '/signature           chữ ký chỉ khi broadcast channel→Zalo',
         '/signature set <chữ> bật + đặt chữ ký',
         '/signature on|off    bật/tắt',
@@ -1044,43 +1048,67 @@ export function createTelegramBot(adapter: ZaloAdapter): Bot {
 
   bot.command(['inbox', 'zaloinbox'], async (ctx) => {
     if (!(await requireAdmin(ctx))) return;
-    const raw = (ctx.match ?? '').toString().trim().toLowerCase();
-    const cfg = getInboxConfig();
+    const tokens = (ctx.match ?? '').toString().trim().toLowerCase().split(/\s+/).filter(Boolean);
 
-    if (!raw || raw === 'status') {
+    const parseChannel = (t: string | undefined): InboxChannel | null => {
+      if (!t) return null;
+      if (t === 'group' || t === 'groups' || t === 'g') return 'group';
+      if (t === 'user' || t === 'users' || t === 'dm' || t === '1-1' || t === 'u') return 'user';
+      return null;
+    };
+
+    const channel = parseChannel(tokens[0]);
+    const action = channel ? (tokens[1] ?? '') : (tokens[0] ?? '');
+    const scopeLabel =
+      channel === 'group' ? 'Inbox · Group' : channel === 'user' ? 'Inbox · User' : 'cả hai inbox';
+
+    if (!action || action === 'status') {
       await ctx.reply(
         [
-          cfg.enabled && cfg.topicId != null
-            ? `📥 Inbox đang BẬT — topic_id=${cfg.topicId}`
-            : cfg.topicId != null
-              ? `📥 Inbox đang TẮT — topic_id=${cfg.topicId} (tin chưa map bị bỏ)`
-              : '📥 Inbox chưa tạo — tin Zalo chưa map bị bỏ.',
+          formatInboxStatusLine('📥 User', 'user'),
+          formatInboxStatusLine('📥 Group', 'group'),
           '',
-          'Bật: /inbox on',
-          'Tắt: /inbox off',
-          'Tạo lại topic: /inbox recreate',
-          'Thấy tiềm năng → /useradd <id> [group] (mặc định readonly)',
+          'Bật cả hai: /inbox on',
+          'Chỉ user: /inbox user on',
+          'Chỉ group: /inbox group on',
+          'Tắt: /inbox off | /inbox group off',
+          'Tạo lại: /inbox recreate | /inbox group recreate',
+          'Thấy tiềm năng → /useradd <id> [group]',
         ].join('\n'),
       );
       return;
     }
 
-    if (raw === 'off' || raw === 'disable' || raw === '0') {
-      disableInbox();
-      await ctx.reply('Đã tắt inbox. Tin Zalo chưa map sẽ bị bỏ (không tạo topic riêng).');
+    if (action === 'off' || action === 'disable' || action === '0') {
+      disableInbox(channel ?? undefined);
+      await ctx.reply(
+        channel
+          ? `Đã tắt ${scopeLabel}. Tin ${channel} chưa map sẽ bị bỏ.`
+          : 'Đã tắt cả inbox user + group. Tin Zalo chưa map sẽ bị bỏ.',
+      );
       return;
     }
 
-    if (raw === 'on' || raw === 'enable' || raw === '1' || raw === 'start') {
+    if (action === 'on' || action === 'enable' || action === '1' || action === 'start') {
       try {
-        const { topicId, created } = await enableInbox(ctx.api);
-        await ctx.reply(
-          created
-            ? `✅ Đã tạo inbox topic ${topicId} và bật forward.`
-            : `✅ Đã bật inbox → topic ${topicId}.`,
-        );
+        if (!channel) {
+          const both = await enableAllInboxes(ctx.api);
+          await ctx.reply(
+            [
+              `✅ User inbox → topic ${both.user.topicId}${both.user.created ? ' (mới)' : ''}`,
+              `✅ Group inbox → topic ${both.group.topicId}${both.group.created ? ' (mới)' : ''}`,
+            ].join('\n'),
+          );
+        } else {
+          const { topicId, created } = await enableInbox(ctx.api, channel);
+          await ctx.reply(
+            created
+              ? `✅ Đã tạo ${scopeLabel} topic ${topicId} và bật forward.`
+              : `✅ Đã bật ${scopeLabel} → topic ${topicId}.`,
+          );
+        }
       } catch (err) {
-        logger.error({ err }, 'enable inbox failed');
+        logger.error({ err, channel }, 'enable inbox failed');
         await ctx.reply(
           `Bật inbox thất bại: ${err instanceof Error ? err.message : 'lỗi'}`,
         );
@@ -1088,12 +1116,15 @@ export function createTelegramBot(adapter: ZaloAdapter): Bot {
       return;
     }
 
-    if (raw === 'recreate' || raw === 'reset' || raw === 'new') {
+    if (action === 'recreate' || action === 'reset' || action === 'new') {
+      const target: InboxChannel = channel ?? 'user';
       try {
-        const topicId = await recreateInboxTopic(ctx.api);
-        await ctx.reply(`✅ Đã tạo lại inbox topic ${topicId} (đã bật).`);
+        const topicId = await recreateInboxTopic(ctx.api, target);
+        await ctx.reply(
+          `✅ Đã tạo lại Inbox · ${target === 'group' ? 'Group' : 'User'} topic ${topicId} (đã bật).`,
+        );
       } catch (err) {
-        logger.error({ err }, 'recreate inbox failed');
+        logger.error({ err, channel: target }, 'recreate inbox failed');
         await ctx.reply(
           `Tạo lại inbox thất bại: ${err instanceof Error ? err.message : 'lỗi'}`,
         );
@@ -1101,7 +1132,14 @@ export function createTelegramBot(adapter: ZaloAdapter): Bot {
       return;
     }
 
-    await ctx.reply('Cú pháp: /inbox | /inbox on | /inbox off | /inbox recreate');
+    await ctx.reply(
+      [
+        'Cú pháp:',
+        '/inbox | /inbox on | /inbox off',
+        '/inbox user on|off|recreate',
+        '/inbox group on|off|recreate',
+      ].join('\n'),
+    );
   });
 
   bot.command(['signature', 'sig'], async (ctx) => {

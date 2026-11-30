@@ -33,12 +33,13 @@ Chỉ tài khoản nằm trong `TELEGRAM_ADMIN_IDS` mới dùng được lệnh 
 ### 1) Thêm người / group Zalo vào hệ thống
 
 **Cách 0 — Inbox chung (khuyên dùng để phát hiện)**  
-1. `/inbox on` — tạo topic **📥 Zalo Inbox**  
-2. Mọi tin Zalo **chưa gắn topic riêng** hiện ở đó (kèm `id=` và gợi ý `/useradd`)  
+1. `/inbox on` — tạo **hai** topic: **📥 Zalo Inbox · User** + **📥 Zalo Inbox · Group**  
+   (hoặc `/inbox group on` nếu chỉ cần group)  
+2. Tin 1-1 chưa map → Inbox · User; tin group chưa map → Inbox · Group (kèm `id=` + gợi ý `/useradd`)  
 3. Thấy tiềm năng → `/useradd <id>` hoặc `/useradd <id> group`  
    → tạo topic riêng (**mặc định readonly**: chỉ Zalo→TG)  
 4. Muốn reply ngược từ TG: `/twoway` trong topic hoặc `/useradd <id> twoway`  
-5. Tắt nhận inbox: `/inbox off`
+5. Tắt: `/inbox off` (cả hai) hoặc `/inbox group off`
 
 **Cách A — khách tự đăng ký (chỉ chat 1-1)**  
 Khách nhắn Zalo: `đăng ký` hoặc `/register`  
@@ -112,9 +113,12 @@ Nhiều id cùng lúc: **cách nhau bởi dấu phẩy** `,`.
 
 | Lệnh | Ví dụ |
 |------|--------|
-| `/inbox on` | Bật topic chung cho tin Zalo chưa map |
-| `/inbox off` | Tắt forward vào inbox |
-| `/inbox recreate` | Tạo lại topic inbox |
+| `/inbox on` | Bật cả Inbox · User + Inbox · Group |
+| `/inbox group on` | Chỉ bật inbox group |
+| `/inbox off` | Tắt cả hai |
+| `/inbox group off` | Tắt inbox group |
+| `/inbox recreate` | Tạo lại Inbox · User |
+| `/inbox group recreate` | Tạo lại Inbox · Group |
 | `/useradd <id>` | `/useradd 123` — topic mới **readonly** |
 | `/useradd <id> group` | `/useradd 456 group` — tạo topic + nạp 50 tin gần nhất |
 | `/useradd <id> twoway` | Bật reply Telegram→Zalo ngay khi thêm |
@@ -187,7 +191,7 @@ Env mặc định (tuỳ chọn): `FORWARD_SIGNATURE=...` — runtime `/signatur
 1. [ ] Bạn nằm trong `TELEGRAM_ADMIN_IDS`
 2. [ ] Bot admin đúng forum (có Topics) và channel
 3. [ ] `/config` không báo đỏ forum/channel
-4. [ ] `/inbox on` → tin Zalo chưa map hiện trong Inbox
+4. [ ] `/inbox on` → tin 1-1 / group chưa map vào đúng Inbox · User / · Group
 5. [ ] `/useradd` thử 1 người → topic **readonly**; `/twoway` rồi reply → Zalo nhận
 6. [ ] Post thử channel → khách approved nhận được
 

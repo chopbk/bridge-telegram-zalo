@@ -5,6 +5,8 @@ const KEY_SIGNATURE_ENABLED = 'forward_signature_enabled';
 const KEY_SIGNATURE_TEXT = 'forward_signature_text';
 const KEY_INBOX_TOPIC_ID = 'zalo_inbox_topic_id';
 const KEY_INBOX_ENABLED = 'zalo_inbox_enabled';
+const KEY_INBOX_GROUP_TOPIC_ID = 'zalo_inbox_group_topic_id';
+const KEY_INBOX_GROUP_ENABLED = 'zalo_inbox_group_enabled';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -80,30 +82,47 @@ export function appendSignatureHtml(bodyHtml: string): string {
   return `${base}\n\n— ${escaped}`;
 }
 
+/** Inbox 1-1 vs inbox group — tách topic forum. */
+export type InboxChannel = 'user' | 'group';
+
 export type InboxConfig = {
   enabled: boolean;
   topicId: number | null;
 };
 
-export function getInboxConfig(): InboxConfig {
-  const topicRaw = getSetting(KEY_INBOX_TOPIC_ID);
+function inboxKeys(channel: InboxChannel): { topic: string; enabled: string } {
+  if (channel === 'group') {
+    return { topic: KEY_INBOX_GROUP_TOPIC_ID, enabled: KEY_INBOX_GROUP_ENABLED };
+  }
+  return { topic: KEY_INBOX_TOPIC_ID, enabled: KEY_INBOX_ENABLED };
+}
+
+export function getInboxConfig(channel: InboxChannel = 'user'): InboxConfig {
+  const keys = inboxKeys(channel);
+  const topicRaw = getSetting(keys.topic);
   const topicId =
     topicRaw && Number.isFinite(Number(topicRaw)) ? Number(topicRaw) : null;
-  const enabledRaw = getSetting(KEY_INBOX_ENABLED);
+  const enabledRaw = getSetting(keys.enabled);
   // Có topic thì mặc định bật; chưa có topic → tắt đến khi /inbox on
   const enabled =
     enabledRaw == null ? topicId != null : enabledRaw === '1' || enabledRaw === 'true';
   return { enabled, topicId };
 }
 
-export function setInboxTopicId(topicId: number): void {
-  setSetting(KEY_INBOX_TOPIC_ID, String(topicId));
+export function setInboxTopicId(
+  topicId: number,
+  channel: InboxChannel = 'user',
+): void {
+  setSetting(inboxKeys(channel).topic, String(topicId));
 }
 
-export function setInboxEnabled(enabled: boolean): void {
-  setSetting(KEY_INBOX_ENABLED, enabled ? '1' : '0');
+export function setInboxEnabled(
+  enabled: boolean,
+  channel: InboxChannel = 'user',
+): void {
+  setSetting(inboxKeys(channel).enabled, enabled ? '1' : '0');
 }
 
-export function clearInboxTopicId(): void {
-  deleteSetting(KEY_INBOX_TOPIC_ID);
+export function clearInboxTopicId(channel: InboxChannel = 'user'): void {
+  deleteSetting(inboxKeys(channel).topic);
 }

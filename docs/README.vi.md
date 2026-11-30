@@ -183,7 +183,7 @@ Chỉ `TELEGRAM_ADMIN_IDS`, trong **forum** hoặc **chat riêng với bot**. L�
 | `/useredit` … | Sửa field |
 | `/userdel` `<id>` | Xoá |
 | `/search` `<query>` | Tìm |
-| `/inbox` `[on\|off\|recreate]` | Topic chung tin Zalo chưa map |
+| `/inbox` `[user\|group]` `[on\|off\|recreate]` | Inbox User / Group cho tin chưa map |
 
 ### Duyệt / chặn
 
